@@ -14,6 +14,15 @@ Customizable screen and text notifications based on chat messages.
 
 ![Custom notification example](https://i.imgur.com/zKpygjP.png)
 
+## Position a notification
+
+1. Open **Text overlay settings** and choose the **Preview list** number (1 to 25).
+2. Turn on **Preview**. A yellow outline marks the sample. It stays visible while you edit the text, colors and size. Empty lists show placeholder text.
+3. Hold **Alt** and drag the sample with the left mouse button. Releasing saves the list's X and Y coordinates. You can also edit the coordinates directly.
+4. Turn off **Preview** when done. Previewing does not send a notification or require a chat message.
+
+To place every list at one location, turn on **Use shared position** before dragging. This saves **Shared X position** and **Shared Y position** separately. Turn sharing off to restore individual positions. Simultaneous messages at the same location can overlap.
+
 ## Use case examples, fully customizable
 - Goading potion expiring → red flashing screen
 - Receiving a valuable drop excluding runite ores → Gold solid screen

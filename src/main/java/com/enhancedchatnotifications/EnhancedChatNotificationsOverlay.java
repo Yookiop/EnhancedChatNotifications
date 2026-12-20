@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -31,6 +32,8 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 	private static final Pattern LINE_BREAK = Pattern.compile("\\*\\*enter\\*\\*", Pattern.CASE_INSENSITIVE);
 
 	private final List<OverlayEntry> entries = new CopyOnWriteArrayList<>();
+
+	private volatile OverlayEntry preview;
 
 	@Inject
 	private Client client;
@@ -69,6 +72,19 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 			client.getMouseLastPressedMillis()));
 	}
 
+	void showPreview(PreviewDrag drag, String text, Color color, Color background, int size, int x, int y)
+	{
+		OverlayEntry sample = new OverlayEntry(0, splitLines(text), color, background,
+			new Font(Font.SANS_SERIF, Font.BOLD, size), Instant.now(), Instant.MAX, false, false, x, y, 0);
+		sample.drag = drag;
+		preview = sample;
+	}
+
+	void clearPreview()
+	{
+		preview = null;
+	}
+
 	public void cancelEntry(int listIndex)
 	{
 		entries.removeIf(e -> e.listIndex == listIndex);
@@ -87,7 +103,8 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (entries.isEmpty())
+		OverlayEntry sample = preview;
+		if (entries.isEmpty() && sample == null)
 		{
 			return null;
 		}
@@ -96,9 +113,7 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 		long currentMs = System.currentTimeMillis();
 		entries.removeIf(e -> now.isAfter(e.expireTime) || isCancelled(e, now));
 
-		int maxX = 0;
-		int maxY = 0;
-		boolean anyRendered = false;
+		Dimension size = new Dimension();
 
 		for (OverlayEntry entry : entries)
 		{
@@ -108,41 +123,54 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 				continue;
 			}
 
-			graphics.setFont(entry.font);
-			FontMetrics fm = graphics.getFontMetrics();
-
-			int textWidth = 0;
-			for (String line : entry.lines)
-			{
-				textWidth = Math.max(textWidth, fm.stringWidth(line));
-			}
-
-			int lineHeight = fm.getHeight();
-			int textHeight = lineHeight * entry.lines.size();
-			int padding = 4;
-
-			// Draw background
-			graphics.setColor(entry.bgColor);
-			graphics.fillRect(entry.offsetX - padding, entry.offsetY, textWidth + padding * 2, textHeight + 2);
-
-			// Draw text
-			graphics.setColor(entry.color);
-			for (int line = 0; line < entry.lines.size(); line++)
-			{
-				graphics.drawString(entry.lines.get(line), entry.offsetX, entry.offsetY + fm.getAscent() + line * lineHeight);
-			}
-
-			maxX = Math.max(maxX, entry.offsetX + textWidth + padding * 2);
-			maxY = Math.max(maxY, entry.offsetY + textHeight + 2);
-			anyRendered = true;
+			draw(graphics, entry, size);
 		}
-
-		if (!anyRendered)
+		if (sample != null)
 		{
-			return null;
+			draw(graphics, sample, size);
+		}
+		return size.height == 0 ? null : size;
+	}
+
+	private void draw(Graphics2D graphics, OverlayEntry entry, Dimension size)
+	{
+		graphics.setFont(entry.font);
+		FontMetrics fm = graphics.getFontMetrics();
+
+		int textWidth = 0;
+		for (String line : entry.lines)
+		{
+			textWidth = Math.max(textWidth, fm.stringWidth(line));
 		}
 
-		return new Dimension(maxX, maxY);
+		int lineHeight = fm.getHeight();
+		int textHeight = lineHeight * entry.lines.size();
+		int padding = PreviewDrag.PADDING;
+		Rectangle box = new Rectangle(entry.offsetX - padding, entry.offsetY, textWidth + padding * 2, textHeight + 2);
+		if (entry.drag != null)
+		{
+			box = entry.drag.layout(entry.offsetX, entry.offsetY, box.width, box.height,
+				client.getCanvasWidth(), client.getCanvasHeight());
+		}
+
+		// Draw background
+		graphics.setColor(entry.bgColor);
+		graphics.fillRect(box.x, box.y, box.width, box.height);
+		if (entry.drag != null)
+		{
+			graphics.setColor(Color.YELLOW);
+			graphics.drawRect(box.x, box.y, box.width - 1, box.height - 1);
+		}
+
+		// Draw text
+		graphics.setColor(entry.color);
+		for (int line = 0; line < entry.lines.size(); line++)
+		{
+			graphics.drawString(entry.lines.get(line), box.x + padding, box.y + fm.getAscent() + line * lineHeight);
+		}
+
+		size.width = Math.max(size.width, box.x + box.width);
+		size.height = Math.max(size.height, box.y + box.height);
 	}
 
 	/**
@@ -174,6 +202,7 @@ public class EnhancedChatNotificationsOverlay extends Overlay
 
 	private static class OverlayEntry
 	{
+		PreviewDrag drag;
 		final int listIndex;
 		final List<String> lines;
 		final Color color;

@@ -54,6 +54,28 @@ public interface EnhancedChatNotificationsConfig extends Config
 		return 5;
 	}
 
+	@ConfigItem(position = 4, keyName = "previewOverlay", name = "Preview",
+		description = "Show a persistent sample. Alt-drag it to save its position. Turn off when finished.",
+		section = overlaySettings)
+	default boolean previewOverlay() { return false; }
+
+	@Range(min = 1, max = 25)
+	@ConfigItem(position = 5, keyName = "previewList", name = "Preview list",
+		description = "Use the text, colors and size of this notification list.", section = overlaySettings)
+	default int previewList() { return 1; }
+
+	@ConfigItem(position = 6, keyName = "sharedPosition", name = "Use shared position",
+		description = "Use the shared X and Y for every list, preserving individual positions.", section = overlaySettings)
+	default boolean sharedPosition() { return false; }
+
+	@ConfigItem(position = 7, keyName = "sharedX", name = "Shared X position",
+		description = "Horizontal pixel offset from the left of the game canvas.", section = overlaySettings)
+	default int sharedX() { return 0; }
+
+	@ConfigItem(position = 8, keyName = "sharedY", name = "Shared Y position",
+		description = "Vertical pixel offset from the top of the game canvas.", section = overlaySettings)
+	default int sharedY() { return 0; }
+
 	// Each list uses 12 positions: section(base), alias(+1), words(+2), regex(+3),
 	// enabled(+4), overlayText(+5), overlayColor(+6), overlaySize(+7),
 	// overlayX(+8), overlayY(+9), overlayBgColor(+10), overlayDuration(+11)

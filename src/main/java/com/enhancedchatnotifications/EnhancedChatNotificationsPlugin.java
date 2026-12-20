@@ -25,6 +25,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.Notification;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -54,6 +55,11 @@ public class EnhancedChatNotificationsPlugin extends Plugin
 	private Notifier notifier;
 
 	@Inject
+	private MouseManager mouseManager;
+
+	private final PreviewDrag drag = new PreviewDrag(this::savePosition);
+
+	@Inject
 	private OverlayManager overlayManager;
 
 	@Inject
@@ -75,23 +81,68 @@ public class EnhancedChatNotificationsPlugin extends Plugin
 	protected void startUp()
 	{
 		overlayManager.add(overlay);
+		mouseManager.registerMouseListener(drag);
+		refreshPreview();
 		updateNotifications();
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		mouseManager.unregisterMouseListener(drag);
+		overlay.clearPreview();
+		drag.reset();
 		overlayManager.remove(overlay);
 		overlay.clearEntries();
 		allListPatterns.clear();
 	}
+
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if (event.getGroup().equals(CONFIG_GROUP))
+		if (!event.getGroup().equals(CONFIG_GROUP))
+		{
+			return;
+		}
+
+		String key = event.getKey();
+		if (key.startsWith("overlay") || key.startsWith("preview") || key.startsWith("shared"))
+		{
+			refreshPreview();
+		}
+		else
 		{
 			updateNotifications();
 		}
+	}
+
+	static String positionKey(boolean shared, String axis, int list)
+	{
+		return shared ? "shared" + axis : "overlay" + axis + list;
+	}
+
+	private void savePosition(int x, int y)
+	{
+		int list = config.previewList();
+		boolean shared = config.sharedPosition();
+		configManager.setConfiguration(CONFIG_GROUP, positionKey(shared, "X", list), x);
+		configManager.setConfiguration(CONFIG_GROUP, positionKey(shared, "Y", list), y);
+	}
+
+	private void refreshPreview()
+	{
+		drag.reset();
+		if (!config.previewOverlay())
+		{
+			overlay.clearPreview();
+			return;
+		}
+
+		int list = config.previewList();
+		String text = getOverlayText(list);
+		overlay.showPreview(drag, text.isBlank() ? "Notification " + list : text,
+			getOverlayColor(list), getOverlayBgColor(list), getOverlaySize(list),
+			getPosition("X", list), getPosition("Y", list));
 	}
 
 	private void updateNotifications()
@@ -185,16 +236,11 @@ public class EnhancedChatNotificationsPlugin extends Plugin
 		return d != null && d > 0 ? d : config.overlayDuration();
 	}
 
-	private int getOverlayX(int list)
+	private int getPosition(String axis, int list)
 	{
-		Integer x = configManager.getConfiguration(CONFIG_GROUP, "overlayX" + list, Integer.class);
-		return x != null ? x : 0;
-	}
-
-	private int getOverlayY(int list)
-	{
-		Integer y = configManager.getConfiguration(CONFIG_GROUP, "overlayY" + list, Integer.class);
-		return y != null ? y : 0;
+		String key = positionKey(config.sharedPosition(), axis, list);
+		Integer value = configManager.getConfiguration(CONFIG_GROUP, key, Integer.class);
+		return value != null ? value : 0;
 	}
 
 	private Color getOverlayBgColor(int list)
@@ -307,7 +353,7 @@ public class EnhancedChatNotificationsPlugin extends Plugin
 					String overlayText = getOverlayText(listNum);
 					if (!overlayText.isEmpty())
 					{
-						overlay.addEntry(listNum, overlayText, getOverlayColor(listNum), getOverlayBgColor(listNum), getOverlaySize(listNum), config.overlayDisplayMode(), getOverlayDuration(listNum), getOverlayX(listNum), getOverlayY(listNum));
+						overlay.addEntry(listNum, overlayText, getOverlayColor(listNum), getOverlayBgColor(listNum), getOverlaySize(listNum), config.overlayDisplayMode(), getOverlayDuration(listNum), getPosition("X", listNum), getPosition("Y", listNum));
 					}
 				}
 			}
